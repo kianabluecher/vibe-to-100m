@@ -1,0 +1,12 @@
+{
+  "name": "vibe-to-100m",
+  "version": "0.1.0",
+  "description": "Onboard the Vibe-to-$100M design engine into Claude: a skill that rebuilds any site from a reference, builds from scratch, or from a template.",
+  "type": "module",
+  "bin": { "vibe-to-100m": "./onboard.mjs" },
+  "files": ["onboard.mjs", "README.md"],
+  "engines": { "node": ">=18" },
+  "repository": { "type": "git", "url": "git+https://github.com/kianabluecher/vibe-to-100m.git" },
+  "keywords": ["claude", "claude-code", "skill", "design-system", "design-tokens", "onboard"],
+  "license": "MIT"
+}
