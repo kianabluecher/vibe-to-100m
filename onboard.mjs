@@ -30,13 +30,16 @@ const log = (m = "") => process.stdout.write(m + "\n");
 const ok = (m) => log(`${C.green}✓${C.reset} ${m}`);
 
 function parseArgs(argv) {
-  const args = { _: [], yes: false, global: false, dir: process.cwd(), help: false };
+  const args = { _: [], yes: false, global: false, dir: process.cwd(), help: false, key: "", noMcp: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--yes" || a === "-y") args.yes = true;
     else if (a === "--global" || a === "-g") args.global = true;
     else if (a === "--help" || a === "-h") args.help = true;
     else if (a === "--dir") args.dir = argv[++i];
+    else if (a === "--key") args.key = argv[++i];
+    else if (a.startsWith("--key=")) args.key = a.slice(6);
+    else if (a === "--no-mcp") args.noMcp = true;
     else args._.push(a);
   }
   return args;
@@ -53,10 +56,12 @@ ${C.bold}Commands${C.reset}
   onboard        Install the Claude skill + templates (default)
 
 ${C.bold}Options${C.reset}
-  -y, --yes      Non-interactive, accept defaults
-  -g, --global   Install to ~/.claude (available in every project)
-      --dir <p>  Target project dir (default: current directory)
-  -h, --help     Show this help
+  -y, --yes       Non-interactive, accept defaults
+  -g, --global    Install skill to ~/.claude (available in every project)
+      --dir <p>   Target project dir (default: current directory)
+      --key <k>   Personal connect key (from ${API}) — syncs projects to your profile
+      --no-mcp    Install the skill only, skip the MCP server registration
+  -h, --help      Show this help
 
 ${C.bold}After install${C.reset}, open Claude Code in the project and say:
   · "rebuild https://stripe.com as a Next.js site"
@@ -220,7 +225,26 @@ async function onboard(args) {
   await writeFile(join(tplDir, "dozed.css"), DOZED_CSS);
   ok("templates/dozed.css");
 
-  log(`\n${C.green}${C.bold}Done.${C.reset} Skill "${SKILL_ID}" installed.\n`);
+  // Register the MCP server so Claude can call the live extractor + templates
+  // directly (project-scoped .mcp.json). With --key, projects sync to your profile.
+  if (!args.noMcp) {
+    const mcpPath = join(resolve(args.dir), ".mcp.json");
+    let cfg = {};
+    if (existsSync(mcpPath)) {
+      try { cfg = JSON.parse(await readFile(mcpPath, "utf8")); } catch { cfg = {}; }
+    }
+    cfg.mcpServers = cfg.mcpServers || {};
+    const server = { type: "http", url: `${API}/api/mcp` };
+    if (args.key) server.headers = { Authorization: `Bearer ${args.key}` };
+    cfg.mcpServers[SKILL_ID] = server;
+    await writeFile(mcpPath, JSON.stringify(cfg, null, 2) + "\n");
+    ok(`.mcp.json (MCP server "${SKILL_ID}"${args.key ? ", synced to your profile" : ""})`);
+  }
+
+  log(`\n${C.green}${C.bold}Done.${C.reset} Skill + MCP "${SKILL_ID}" installed.\n`);
+  if (!args.noMcp && !args.key) {
+    log(`${C.dim}Log in with GitHub at ${API} to get a --key and sync projects to your profile.${C.reset}\n`);
+  }
   log(`${C.bold}Try it in Claude Code:${C.reset}`);
   log(`  ${C.dim}·${C.reset} "rebuild https://stripe.com as a Next.js site"`);
   log(`  ${C.dim}·${C.reset} "make a landing page inspired by https://linear.app"`);
